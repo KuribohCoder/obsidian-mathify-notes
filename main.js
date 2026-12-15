@@ -183,9 +183,27 @@ function buildRules(settings) {
 	return rules;
 }
 
+function convertHtmlScripts(text) {
+	const re = /(?<=[\p{L}\p{N})\]])(\^\^|,,)(?:\(([^()]+)\)|([a-zA-Z0-9+-]+(?:<(?:sup|sub)>.*?<\/(?:sup|sub)>)*))/gu;
+	let current = text;
+	while (true) {
+		const matches = [...current.matchAll(re)];
+		if (matches.length === 0) break;
+		const last = matches[matches.length - 1];
+		const op = last[1];
+		const content = last[2] !== undefined ? last[2] : last[3];
+		const tag = op === '^^' ? 'sup' : 'sub';
+		const replacement = `<${tag}>${content}</${tag}>`;
+		current = current.slice(0, last.index) + replacement + current.slice(last.index + last[0].length);
+	}
+	return current;
+}
+
 function convertLine(lineText, settings) {
 	const rules = buildRules(Object.assign({}, DEFAULT_SETTINGS, settings));
 	let text = lineText, changed = false;
+	const htmlRes = mapUnprotected(text, convertHtmlScripts);
+	if (htmlRes.changed) { text = htmlRes.text; changed = true; }
 	for (const rule of rules) {
 		const result = mapUnprotected(text, (plain) => plain.replace(rule.regex, rule.replacer));
 		if (result.changed) { text = result.text; changed = true; }
